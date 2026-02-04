@@ -1,0 +1,177 @@
+.mapContainer {
+  margin: 2rem 0;
+  padding: 1.5rem;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  overflow: auto;
+}
+
+.mapHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.mapTitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.scaleReference {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.825rem;
+  color: var(--muted-foreground);
+}
+
+.scaleBar {
+  height: 4px;
+  background: var(--primary);
+  border-radius: 2px;
+  position: relative;
+}
+
+.scaleBar::before, .scaleBar::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  width: 1px;
+  height: 12px;
+  background: var(--primary);
+}
+
+.scaleBar::before { left: 0; }
+.scaleBar::after { right: 0; }
+
+.svgWrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto;
+  background: #0a0a0a;
+  padding: 20px;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+}
+
+.mapSvg {
+  border: 2px solid var(--primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.floorBoundary {
+  fill: transparent;
+  stroke: var(--primary);
+  stroke-width: 0.2;
+}
+
+.zoneRect {
+  transition: all 0.2s;
+}
+
+.zoneGroup {
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.zoneGroup:hover .zoneRect {
+  fill-opacity: 0.8;
+  stroke-width: 0.2;
+}
+
+.zoneLabel {
+  pointer-events: none;
+  font-weight: bold;
+  filter: drop-shadow(0px 0px 1px rgba(0,0,0,0.8));
+}
+
+.zoneDimLabel {
+  pointer-events: none;
+  font-weight: 500;
+}
+
+.legend {
+  margin-top: 1rem;
+  font-size: 0.825rem;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.navigationPanel {
+  background: rgba(255, 255, 255, 0.05);
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+}
+
+.navigationPanel select {
+  padding: 0.5rem;
+  border-radius: var(--radius-sm);
+  background: #000;
+  color: #fff;
+  border: 1px solid var(--border);
+  min-width: 200px;
+}
+
+.navigationArrow {
+  font-size: 1.25rem;
+  color: var(--primary);
+  font-weight: bold;
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+.pathLine {
+  animation: dash 1s linear infinite;
+  pointer-events: none;
+  filter: drop-shadow(0 0 2px rgba(236, 72, 153, 0.5));
+}
+
+.startZone rect {
+  fill: #22c55e !important;
+  fill-opacity: 0.8 !important;
+  stroke: #22c55e !important;
+  stroke-width: 0.3 !important;
+}
+
+.endZone rect {
+  fill: #ec4899 !important;
+  fill-opacity: 0.8 !important;
+  stroke: #ec4899 !important;
+  stroke-width: 0.3 !important;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.markerPulse {
+  animation: pulse 1.5s infinite ease-out;
+  transform-origin: center;
+  transform-box: fill-box;
+}
