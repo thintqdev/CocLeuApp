@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE `Floor` ADD COLUMN `length` DOUBLE NULL,
+    ADD COLUMN `width` DOUBLE NULL;
+
+-- AlterTable
+ALTER TABLE `Zone` ADD COLUMN `area` DOUBLE NULL,
+    ADD COLUMN `length` DOUBLE NULL,
+    ADD COLUMN `width` DOUBLE NULL;

@@ -1,0 +1,65 @@
+version: "3.8"
+
+services:
+  database:
+    image: mysql:8.0
+    container_name: cocleu-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: cocleu_db
+      MYSQL_USER: cocleu_user
+      MYSQL_PASSWORD: cocleu_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: cocleu-phpmyadmin
+    restart: always
+    environment:
+      PMA_HOST: database
+      MYSQL_ROOT_PASSWORD: root_password
+    ports:
+      - "8080:80"
+    depends_on:
+      - database
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cocleu-backend
+    restart: always
+    ports:
+      - "5005:5005"
+    environment:
+      DATABASE_URL: mysql://cocleu_user:cocleu_password@database:3306/cocleu_db
+      PORT: 5005
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    depends_on:
+      - database
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cocleu-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:5005
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
