@@ -1,12 +1,12 @@
-import express from 'express';
-import { getFloors, getFloorDetails, createFloor, updateFloor, deleteFloor } from '../controllers/floorController';
+import { Router } from 'express';
+import * as floorController from '../controllers/floorController';
 
-const router = express.Router();
+const router = Router();
 
-router.get('/', getFloors);
-router.get('/:id', getFloorDetails);
-router.post('/', createFloor);
-router.put('/:id', updateFloor);
-router.delete('/:id', deleteFloor);
+router.get('/', floorController.getFloors);
+router.get('/:id', floorController.getFloorDetails);
+router.post('/', floorController.createFloor);
+router.put('/:id', floorController.updateFloor);
+router.delete('/:id', floorController.deleteFloor);
 
 export default router;

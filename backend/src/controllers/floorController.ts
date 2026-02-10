@@ -1,103 +1,94 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { AppDataSource } from '../data-source';
+import { FloorPlane } from '../entities/FloorPlane';
 
-const prisma = new PrismaClient();
+const floorRepository = AppDataSource.getRepository(FloorPlane);
 
 export const getFloors = async (req: Request, res: Response) => {
-  try {
-    const floors = await prisma.floor.findMany({
-      include: {
-        _count: {
-          select: { zones: true }
-        }
-      }
-    });
-    res.json(floors);
-  } catch (error) {
-    console.error('getFloors error:', error);
-    res.status(500).json({ error: 'Failed to fetch floors' });
-  }
+    try {
+        const floors = await floorRepository.find({
+            relations: ['stalls', 'pois']
+        });
+        res.json(floors);
+    } catch (error) {
+        res.status(500).json({ message: 'Error fetching floors', error });
+    }
 };
 
 export const getFloorDetails = async (req: Request, res: Response) => {
-  const id = req.params.id;
-  try {
-    const floor = await prisma.floor.findUnique({
-      where: { id: parseInt(id as string) },
-      include: {
-        zones: {
-          include: {
-            _count: {
-              select: { units: true }
-            }
-          }
+    try {
+        const { id } = req.params;
+        const floor = await floorRepository.findOne({
+            where: { id: parseInt(id as string) },
+            relations: ['stalls', 'pois']
+        });
+        
+        if (!floor) {
+            return res.status(404).json({ message: 'Floor not found' });
         }
-      }
-    });
-    if (!floor) return res.status(404).json({ error: 'Floor not found' });
-    res.json(floor);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch floor details' });
-  }
+        
+        res.json(floor);
+    } catch (error) {
+        res.status(500).json({ message: 'Error fetching floor details', error });
+    }
 };
 
 export const createFloor = async (req: Request, res: Response) => {
-  const { name, description, totalArea, width, length } = req.body;
-  try {
-    const area = totalArea ? parseFloat(totalArea) : null;
-    const w = width ? parseFloat(width) : null;
-    const l = length ? parseFloat(length) : null;
-    
-    const floor = await prisma.floor.create({
-      data: {
-        name,
-        description,
-        width: w,
-        length: l,
-        totalArea: area || (w && l ? w * l : null)
-      }
-    });
-    res.status(201).json(floor);
-  } catch (error) {
-    console.error('createFloor error:', error);
-    res.status(500).json({ error: 'Failed to create floor' });
-  }
+    try {
+        const { name, width, height } = req.body;
+        
+        const floor = floorRepository.create({
+            name,
+            width: width || 100,
+            height: height || 100
+        });
+        
+        const savedFloor = await floorRepository.save(floor);
+        res.status(201).json(savedFloor);
+    } catch (error) {
+        res.status(500).json({ message: 'Error creating floor', error });
+    }
 };
 
 export const updateFloor = async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { name, description, totalArea, width, length } = req.body;
-  try {
-    const w = width ? parseFloat(width) : null;
-    const l = length ? parseFloat(length) : null;
-    const area = totalArea ? parseFloat(totalArea) : null;
-
-    const floor = await prisma.floor.update({
-      where: { id: parseInt(id as string) },
-      data: {
-        name,
-        description,
-        width: w,
-        length: l,
-        totalArea: area || (w && l ? w * l : null)
-      }
-    });
-    res.json(floor);
-  } catch (error) {
-    console.error('updateFloor error:', error);
-    res.status(500).json({ error: 'Failed to update floor' });
-  }
+    try {
+        const { id } = req.params;
+        const { name, width, height } = req.body;
+        
+        const floor = await floorRepository.findOne({
+            where: { id: parseInt(id as string) }
+        });
+        
+        if (!floor) {
+            return res.status(404).json({ message: 'Floor not found' });
+        }
+        
+        floor.name = name || floor.name;
+        floor.width = width || floor.width;
+        floor.height = height || floor.height;
+        
+        const updatedFloor = await floorRepository.save(floor);
+        res.json(updatedFloor);
+    } catch (error) {
+        res.status(500).json({ message: 'Error updating floor', error });
+    }
 };
 
 export const deleteFloor = async (req: Request, res: Response) => {
-  const { id } = req.params;
-  try {
-    await prisma.floor.delete({
-      where: { id: parseInt(id as string) }
-    });
-    res.status(204).send();
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to delete floor' });
-  }
+    try {
+        const { id } = req.params;
+        
+        const floor = await floorRepository.findOne({
+            where: { id: parseInt(id as string) }
+        });
+        
+        if (!floor) {
+            return res.status(404).json({ message: 'Floor not found' });
+        }
+        
+        await floorRepository.remove(floor);
+        res.json({ message: 'Floor deleted successfully' });
+    } catch (error) {
+        res.status(500).json({ message: 'Error deleting floor', error });
+    }
 };
-

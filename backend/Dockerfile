@@ -3,14 +3,13 @@ FROM node:20-alpine
 WORKDIR /app
 
 COPY package*.json ./
-COPY prisma ./prisma/
 
 RUN npm install
 
 COPY . .
 
-RUN npx prisma generate
+# TypeORM setup commands if needed (e.g. build)
 
 EXPOSE 5005
 
-CMD ["sh", "-c", "npx prisma migrate deploy && npm run dev"]
+CMD ["sh", "-c", "npm run db:create && npm run migration:run && npm run dev"]

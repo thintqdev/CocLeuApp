@@ -1,271 +1,213 @@
-
-interface Point {
-  x: number;
-  y: number;
+export interface Point {
+    x: number;
+    y: number;
 }
 
-interface Zone {
-  id: number;
-  x: number;
-  y: number;
-  width: number;
-  length: number;
-  type: string;
+class Node {
+    public x: number;
+    public y: number;
+    public g: number;
+    public h: number;
+    public f: number;
+    public parent: Node | null;
+
+    constructor(
+        x: number,
+        y: number,
+        g: number = 0,
+        h: number = 0,
+        f: number = 0,
+        parent: Node | null = null
+    ) {
+        this.x = x;
+        this.y = y;
+        this.g = g;
+        this.h = h;
+        this.f = f;
+        this.parent = parent;
+    }
 }
 
-const GRID_SIZE = 0.25; // Nới lưới lên 25cm (4 cells/meter) để giảm tải và dễ lách hơn
+export type PathAlgorithm = 'A_STAR' | 'DIJKSTRA' | 'BFS';
 
-function getZoneBounds(zone: Zone) {
-  // Use Round to map closest grid cells, reduces artificial bloating of obstacles
-  const left = Math.round(zone.x / GRID_SIZE);
-  const top = Math.round(zone.y / GRID_SIZE);
-  const right = Math.round((zone.x + zone.width) / GRID_SIZE);
-  const bottom = Math.round((zone.y + zone.length) / GRID_SIZE);
-  return { left, top, right, bottom };
-}
+export function findPath(
+    start: Point,
+    end: Point,
+    width: number,
+    height: number,
+    isObstacle: (x: number, y: number) => boolean,
+    algorithm: PathAlgorithm = 'A_STAR'
+): Point[] {
+    const openList: Node[] = [];
+    const closedList: Set<string> = new Set();
 
-function buildGrid(rows: number, cols: number, zones: Zone[]): number[][] {
-  const grid: number[][] = Array(rows).fill(0).map(() => Array(cols).fill(0));
+    const startNode = new Node(start.x, start.y);
+    const endNode = new Node(end.x, end.y);
 
-  // Pass 1: Mark Obstacles
-  zones.forEach(zone => {
-    const isWalkable = ['PATH', 'LOBBY', 'EMPTY'].includes(zone.type);
-    if (!isWalkable) {
-      const { left, top, right, bottom } = getZoneBounds(zone);
-      for (let r = top; r < bottom; r++) {
-        for (let c = left; c < right; c++) {
-          if (r >= 0 && r < rows && c >= 0 && c < cols) {
-            grid[r][c] = 1;
-          }
+    openList.push(startNode);
+
+    while (openList.length > 0) {
+        // Find node with lowest f (or lowest g for BFS/Dijkstra)
+        let lowIdx = 0;
+        for (let i = 0; i < openList.length; i++) {
+            if (algorithm === 'A_STAR') {
+                if (openList[i].f < openList[lowIdx].f) lowIdx = i;
+            } else {
+                if (openList[i].g < openList[lowIdx].g) lowIdx = i;
+            }
         }
-      }
-    }
-  });
 
-  // Pass 2: Mark Explicit Paths (Overlay)
-  zones.forEach(zone => {
-    const isWalkable = ['PATH', 'LOBBY'].includes(zone.type);
-    if (isWalkable) {
-      const { left, top, right, bottom } = getZoneBounds(zone);
-      for (let r = top; r < bottom; r++) {
-        for (let c = left; c < right; c++) {
-          if (r >= 0 && r < rows && c >= 0 && c < cols) {
-            grid[r][c] = 0; 
-          }
+        const currentNode = openList[lowIdx];
+
+        // Found the path
+        if (currentNode.x === endNode.x && currentNode.y === endNode.y) {
+            let curr: Node | null = currentNode;
+            const path: Point[] = [];
+            while (curr) {
+                path.push({ x: curr.x, y: curr.y });
+                curr = curr.parent;
+            }
+            return path.reverse();
         }
-      }
+
+        // Move current node from open to closed
+        openList.splice(lowIdx, 1);
+        closedList.add(`${currentNode.x},${currentNode.y}`);
+
+        // Neighbors (8 directions or 4? User said "ô 1x1 là 1 điểm", usually 4 or 8. Let's do 4 for simplicity first, or 8 if diagonal is okay)
+        // 4 directions: Up, Down, Left, Right
+        const neighbors = [
+            { x: 0, y: -1 },
+            { x: 0, y: 1 },
+            { x: -1, y: 0 },
+            { x: 1, y: 0 },
+            // Optional: Diaternals
+            { x: -1, y: -1 },
+            { x: 1, y: -1 },
+            { x: -1, y: 1 },
+            { x: 1, y: 1 },
+        ];
+
+        for (const neighbor of neighbors) {
+            const nextX = currentNode.x + neighbor.x;
+            const nextY = currentNode.y + neighbor.y;
+
+            // Check bounds
+            if (nextX < 0 || nextX >= width || nextY < 0 || nextY >= height) continue;
+
+            // Check if closed
+            if (closedList.has(`${nextX},${nextY}`)) continue;
+
+            // Check if obstacle
+            if (isObstacle(nextX, nextY)) continue;
+
+            let gScore = currentNode.g + (neighbor.x !== 0 && neighbor.y !== 0 ? 1.414 : 1);
+            
+            // For BFS, we treat all steps as equal cost
+            if (algorithm === 'BFS') {
+                gScore = currentNode.g + 1;
+            }
+
+            let hScore = 0;
+            if (algorithm === 'A_STAR') {
+                hScore = Math.abs(nextX - endNode.x) + Math.abs(nextY - endNode.y); // Manhattan
+            }
+            
+            const fScore = gScore + hScore;
+
+            let existingNode = openList.find(n => n.x === nextX && n.y === nextY);
+
+            if (!existingNode) {
+                openList.push(new Node(nextX, nextY, gScore, hScore, fScore, currentNode));
+            } else if (gScore < existingNode.g) {
+                existingNode.g = gScore;
+                existingNode.f = fScore;
+                existingNode.parent = currentNode;
+            }
+        }
+        
+        // Safety break for very large paths
+        if (closedList.size > 10000) break;
     }
-  });
-  
-  return grid;
+
+    return []; // No path found
 }
 
-function findBestAccessPoint(zone: Zone, targetCenter: Point, grid: number[][], rows: number, cols: number): Point {
-  const { left, top, right, bottom } = getZoneBounds(zone);
-  
-  const candidates: Point[] = [];
-  
-  // Helper to add valid candidates (checked against grid)
-  const tryAdd = (x: number, y: number) => {
-    if (x >= 0 && x < cols && y >= 0 && y < rows) {
-      if (grid[y][x] === 0) candidates.push({ x, y });
-    }
-  };
-
-  // Scan boundary + 1 layer out
-  for (let c = left; c < right; c++) { tryAdd(c, top - 1); tryAdd(c, bottom); }
-  for (let r = top; r < bottom; r++) { tryAdd(left - 1, r); tryAdd(right, r); }
-
-  // Fallback: If no free neighbors, accept blocked borders (we will drill later)
-  if (candidates.length === 0) {
-      const forceAdd = (x: number, y: number) => {
-        if (x >= 0 && x < cols && y >= 0 && y < rows) candidates.push({ x, y });
-      };
-      for (let c = left; c < right; c++) { forceAdd(c, top - 1); forceAdd(c, bottom); }
-      for (let r = top; r < bottom; r++) { forceAdd(left - 1, r); forceAdd(right, r); }
-      
-      if (candidates.length === 0) return { x: Math.round((left+right)/2), y: Math.round((top+bottom)/2) };
-  }
-
-  // Optimize: Find candidate closest to target
-  return candidates.reduce((closest, curr) => {
-    const distCurr = Math.abs(curr.x - targetCenter.x) + Math.abs(curr.y - targetCenter.y);
-    const distClosest = Math.abs(closest.x - targetCenter.x) + Math.abs(closest.y - targetCenter.y);
-    return distCurr < distClosest ? curr : closest;
-  });
+export interface PathInstruction {
+    action: 'START' | 'STRAIGHT' | 'LEFT' | 'RIGHT' | 'FINISH';
+    distance: number;
+    text: string;
 }
 
-// Drill function: Connect blocked point to nearest Open Space
-function connectToOpenSpace(node: Point, grid: number[][], rows: number, cols: number) {
-  if (grid[node.y] && grid[node.y][node.x] === 0) return; // Already free
+export function getPathInstructions(path: Point[]): PathInstruction[] {
+    if (path.length < 2) return [];
 
-  const queue: { pt: Point, path: Point[] }[] = [{ pt: node, path: [node] }];
-  const visited = new Set<string>();
-  visited.add(`${node.x},${node.y}`);
+    const instructions: PathInstruction[] = [];
+    const segments: { dx: number, dy: number, length: number }[] = [];
 
-  let bestPath: Point[] | null = null;
+    // Step 1: Group into straight segments
+    let currentDx = path[1].x - path[0].x;
+    let currentDy = path[1].y - path[0].y;
+    let currentLen = Math.sqrt(currentDx * currentDx + currentDy * currentDy);
 
-  while(queue.length > 0) {
-      const { pt, path } = queue.shift()!;
-      
-      if(path.length > 15) continue; // Limit drilling distance (3-4 meters)
+    for (let i = 2; i < path.length; i++) {
+        const dx = path[i].x - path[i-1].x;
+        const dy = path[i].y - path[i-1].y;
+        const len = Math.sqrt(dx * dx + dy * dy);
 
-      if (grid[pt.y][pt.x] === 0) {
-          bestPath = path;
-          break;
-      }
+        // Check if direction is same (avoid precision issues with small epsilon)
+        const isSameDirection = Math.abs(dx * currentDy - dy * currentDx) < 0.1 && 
+                               (dx * currentDx + dy * currentDy) > 0;
 
-      const neighbors = [
-          {x: pt.x+1, y: pt.y}, {x: pt.x-1, y: pt.y}, {x: pt.x, y: pt.y+1}, {x: pt.x, y: pt.y-1}
-      ];
-      for(const n of neighbors) {
-          if(n.x>=0 && n.x<cols && n.y>=0 && n.y<rows && !visited.has(`${n.x},${n.y}`)) {
-              visited.add(`${n.x},${n.y}`);
-              queue.push({ pt: n, path: [...path, n] });
-          }
-      }
-  }
-
-  if (bestPath) {
-      bestPath.forEach(p => grid[p.y][p.x] = 0);
-  } else {
-      // Emergency: Force clear specific spot
-      grid[node.y][node.x] = 0;
-  }
-}
-
-export const getAccessPoint = (
-  floorWidth: number,
-  floorLength: number,
-  zones: Zone[],
-  zoneId: number,
-  targetZoneId?: number | null
-): { x: number, y: number } | null => {
-  const cols = Math.ceil(floorWidth / GRID_SIZE) + 4;
-  const rows = Math.ceil(floorLength / GRID_SIZE) + 4;
-  const grid = buildGrid(rows, cols, zones);
-
-  const zone = zones.find(z => z.id === zoneId);
-  if (!zone) return null;
-
-  let targetCenter: Point;
-  if (targetZoneId) {
-    const tZone = zones.find(z => z.id === targetZoneId);
-    if (tZone) {
-      const tBounds = getZoneBounds(tZone);
-      targetCenter = { x: (tBounds.left + tBounds.right) / 2, y: (tBounds.top + tBounds.bottom) / 2 };
-    } else {
-      targetCenter = { x: cols / 2, y: rows / 2 }; 
+        if (isSameDirection) {
+            currentLen += len;
+        } else {
+            segments.push({ dx: currentDx, dy: currentDy, length: currentLen });
+            currentDx = dx;
+            currentDy = dy;
+            currentLen = len;
+        }
     }
-  } else {
-    targetCenter = { x: cols / 2, y: rows / 2 };
-  }
+    segments.push({ dx: currentDx, dy: currentDy, length: currentLen });
 
-  const pt = findBestAccessPoint(zone, targetCenter, grid, rows, cols);
-  
-  return {
-    x: pt.x * GRID_SIZE + GRID_SIZE/2,
-    y: pt.y * GRID_SIZE + GRID_SIZE/2
-  };
-};
-
-export const findPath = (
-  floorWidth: number,
-  floorLength: number,
-  zones: Zone[],
-  startZoneId: number,
-  endZoneId: number
-): Point[] => {
-  const cols = Math.ceil(floorWidth / GRID_SIZE) + 4;
-  const rows = Math.ceil(floorLength / GRID_SIZE) + 4;
-  const grid = buildGrid(rows, cols, zones);
-
-  const startZone = zones.find(z => z.id === startZoneId);
-  const endZone = zones.find(z => z.id === endZoneId);
-  if (!startZone || !endZone) return [];
-
-  const tBounds = getZoneBounds(endZone);
-  const endCenter = { x: (tBounds.left + tBounds.right) / 2, y: (tBounds.top + tBounds.bottom) / 2 };
-
-  const sBounds = getZoneBounds(startZone);
-  const startCenter = { x: (sBounds.left + sBounds.right) / 2, y: (sBounds.top + sBounds.bottom) / 2 };
-
-  const startNode = findBestAccessPoint(startZone, endCenter, grid, rows, cols);
-  const endNode = findBestAccessPoint(endZone, startCenter, grid, rows, cols);
-
-  // Apply Drill to escape blocked zones
-  connectToOpenSpace(startNode, grid, rows, cols);
-  connectToOpenSpace(endNode, grid, rows, cols);
-
-  // A* Algorithm
-  const openSet: Point[] = [startNode];
-  const cameFrom = new Map<string, Point>();
-  const gScore = new Map<string, number>();
-  gScore.set(`${startNode.x},${startNode.y}`, 0);
-  const fScore = new Map<string, number>();
-  fScore.set(`${startNode.x},${startNode.y}`, heuristic(startNode, endNode));
-  const explored = new Set<string>();
-
-  while (openSet.length > 0) {
-    openSet.sort((a: Point, b: Point) => {
-      const fA = fScore.get(`${a.x},${a.y}`) || Infinity;
-      const fB = fScore.get(`${b.x},${b.y}`) || Infinity;
-      return fA - fB;
+    // Step 2: Generate text instructions
+    instructions.push({
+        action: 'START',
+        distance: Math.round(segments[0].length),
+        text: `Bắt đầu đi thẳng ${Math.round(segments[0].length)}m`
     });
 
-    const current = openSet.shift()!;
-    if (current.x === endNode.x && current.y === endNode.y) {
-      return reconstructPath(cameFrom, current, GRID_SIZE);
+    for (let i = 1; i < segments.length; i++) {
+        const prev = segments[i-1];
+        const curr = segments[i];
+
+        // Cross product to find turn direction
+        // In canvas coords (y down), positive cross product is Right turn
+        const crossProduct = prev.dx * curr.dy - prev.dy * curr.dx;
+        
+        let action: 'LEFT' | 'RIGHT' | 'STRAIGHT' = 'STRAIGHT';
+        let turnText = 'Đi thẳng';
+
+        if (crossProduct > 0) {
+            action = 'RIGHT';
+            turnText = 'Rẽ phải';
+        } else if (crossProduct < 0) {
+            action = 'LEFT';
+            turnText = 'Rẽ trái';
+        }
+
+        instructions.push({
+            action,
+            distance: Math.round(curr.length),
+            text: `${turnText} và đi tiếp ${Math.round(curr.length)}m`
+        });
     }
-    
-    // Safety break
-    if (explored.size > 5000) break; // Grid 9600 cells?
 
-    explored.add(`${current.x},${current.y}`);
+    instructions.push({
+        action: 'FINISH',
+        distance: 0,
+        text: 'Bạn đã đến nơi'
+    });
 
-    const neighbors = [
-      { x: current.x + 1, y: current.y }, { x: current.x - 1, y: current.y },
-      { x: current.x, y: current.y + 1 }, { x: current.x, y: current.y - 1 }
-    ];
-
-    for (const n of neighbors) {
-      if (n.x < 0 || n.x >= cols || n.y < 0 || n.y >= rows) continue;
-      if (grid[n.y][n.x] === 1) continue; // STRICT OBSTACLE CHECK
-      
-      const nKey = `${n.x},${n.y}`;
-      if (explored.has(nKey)) continue;
-
-      const tentativeGScore = (gScore.get(`${current.x},${current.y}`) || Infinity) + 1;
-      if (tentativeGScore < (gScore.get(nKey) || Infinity)) {
-        cameFrom.set(nKey, current);
-        gScore.set(nKey, tentativeGScore);
-        fScore.set(nKey, tentativeGScore + heuristic(n, endNode));
-        if (!openSet.some(p => p.x === n.x && p.y === n.y)) openSet.push(n);
-      }
-    }
-  }
-
-  // Final Fallback: Manhattan Path (Last Resort)
-  // If A* failed, we assume connectivity issue. We draw a 'flight' path.
-  // This satisfies user request "dọc ngang cũng được".
-  const fallback = [
-      startNode,
-      { x: startNode.x, y: endNode.y }, // Corner L-shape
-      endNode
-  ];
-  return fallback.map(p => ({ x: p.x * GRID_SIZE + GRID_SIZE/2, y: p.y * GRID_SIZE + GRID_SIZE/2 }));
-};
-
-function heuristic(a: Point, b: Point) {
-  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-}
-
-function reconstructPath(cameFrom: Map<string, Point>, current: Point, gridSize: number): Point[] {
-  const totalPath = [current];
-  let curr = current;
-  while (cameFrom.has(`${curr.x},${curr.y}`)) {
-    curr = cameFrom.get(`${curr.x},${curr.y}`)!;
-    totalPath.unshift(curr);
-  }
-  return totalPath.map(p => ({ x: p.x * gridSize + gridSize/2, y: p.y * gridSize + gridSize/2 }));
+    return instructions;
 }

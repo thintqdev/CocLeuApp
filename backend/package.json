@@ -6,7 +6,14 @@
   "scripts": {
     "dev": "nodemon src/index.ts",
     "start": "ts-node src/index.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "typeorm": "typeorm-ts-node-commonjs",
+    "seed": "ts-node ./node_modules/typeorm-extension/bin/cli.cjs seed:run -d src/data-source.ts",
+    "db:create": "ts-node ./node_modules/typeorm-extension/bin/cli.cjs db:create -d src/data-source.ts",
+    "db:drop": "ts-node ./node_modules/typeorm-extension/bin/cli.cjs db:drop -d src/data-source.ts",
+    "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/data-source.ts",
+    "migration:run": "typeorm-ts-node-commonjs migration:run -d src/data-source.ts",
+    "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/data-source.ts"
   },
   "keywords": [],
   "author": "",
@@ -19,8 +26,10 @@
     "express-async-handler": "^1.2.0",
     "helmet": "^8.1.0",
     "morgan": "^1.10.1",
-    "mysql2": "^3.16.2",
-    "@prisma/client": "^6.4.1"
+    "mysql2": "^3.16.3",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^0.3.28",
+    "typeorm-extension": "^3.8.0"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
@@ -28,11 +37,7 @@
     "@types/morgan": "^1.9.10",
     "@types/node": "^25.2.0",
     "nodemon": "^3.1.11",
-    "prisma": "^6.4.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
-  },
-  "prisma": {
-    "seed": "ts-node prisma/seed.ts"
   }
 }

@@ -1,49 +1,56 @@
-import express, { Request, Response } from 'express';
-import dotenv from 'dotenv';
-import cors from 'cors';
-import helmet from 'helmet';
-import morgan from 'morgan';
-import { PrismaClient } from '@prisma/client';
+import "reflect-metadata";
+import express, { Request, Response } from "express";
+import dotenv from "dotenv";
+import cors from "cors";
+import helmet from "helmet";
+import morgan from "morgan";
+import { AppDataSource } from "./data-source";
 
 import floorRoutes from './routes/floorRoutes';
-import zoneRoutes from './routes/zoneRoutes';
+import stallRoutes from './routes/stallRoutes';
+import poiRoutes from './routes/poiRoutes';
 
 dotenv.config();
 
 const app = express();
-const prisma = new PrismaClient();
 const port = process.env.PORT || 5005;
 
 // Middleware
-app.use(helmet());
 app.use(cors());
-app.use(morgan('dev'));
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
+app.use(morgan("dev"));
 app.use(express.json());
 
 // Routes
 app.use('/api/floors', floorRoutes);
-app.use('/api/zones', zoneRoutes);
+app.use('/api/stalls', stallRoutes);
+app.use('/api/pois', poiRoutes);
 
-app.get('/api/health', (req: Request, res: Response) => {
-  res.json({ status: 'OK', message: 'Backend is running smoothly' });
+// Health check
+app.get('/', (req: Request, res: Response) => {
+    res.json({ message: 'CocLeu API Server is running!' });
 });
 
-// Example route using Prisma
-app.get('/api/users', async (req: Request, res: Response) => {
-  try {
-    const users = await prisma.user.findMany();
-    res.json(users);
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
-});
-
-// Start server
-app.listen(port, () => {
-  console.log(`[server]: Server is running at http://localhost:${port}`);
-});
+// AppDataSource initialization
+AppDataSource.initialize()
+  .then(() => {
+    console.log("Data Source has been initialized!");
+    app.listen(port, () => {
+      console.log(`[server]: Server is running at http://localhost:${port}`);
+    });
+  })
+  .catch((error) => {
+    console.error("Error during Data Source initialization:", error);
+  });
 
 process.on('SIGINT', async () => {
-  await prisma.$disconnect();
+    /* 
+    if (AppDataSource.isInitialized) {
+        await AppDataSource.destroy();
+    }
+    */
   process.exit(0);
 });
+
